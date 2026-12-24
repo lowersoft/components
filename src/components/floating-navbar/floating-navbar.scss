@@ -325,6 +325,12 @@
   pointer-events: auto;
 }
 
+// The panel the menus open in and the tab at its foot, which move as one.
+.panel {
+  position: relative;
+  transform-origin: top center;
+}
+
 .viewport {
   position: relative;
   // The menu's size, plus the border round it.
@@ -337,12 +343,77 @@
     linear-gradient(90deg, transparent, var(--_shine), transparent) top / 100% 1px no-repeat,
     lw.v(color-background);
   box-shadow: lw.v(shadow-md);
-  transform-origin: top center;
 
   @include lw.motion {
     transition:
       width 300ms lw.v(ease-in-out),
       height 300ms lw.v(ease-in-out);
+  }
+}
+
+// A menu's footer link, a tab hanging from the middle of the panel's foot. It
+// starts on the panel's own border, so the two are one shape, and is cut off
+// there: drawn up, it is gone behind the panel. Placed from the panel, it
+// follows its size as that changes.
+.footer {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 50%;
+  translate: -50%;
+  pointer-events: none;
+  clip-path: inset(0 -1rem -1.5rem);
+}
+
+.footer-link {
+  display: flex;
+  height: 2.25rem;
+  align-items: center;
+  gap: 0.25rem;
+  padding-inline: 1.125rem;
+  border: 1px solid var(--_edge);
+  border-top: 0;
+  border-radius: 0 0 calc(var(--_radius) + 4px) calc(var(--_radius) + 4px);
+  background: lw.v(color-background);
+  box-shadow: lw.v(shadow-md);
+  font-size: lw.v(text-sm);
+  font-weight: 500;
+  color: lw.v(color-muted-foreground);
+  text-decoration: none;
+  white-space: nowrap;
+  outline: none;
+  visibility: hidden;
+  translate: 0 -100%;
+  -webkit-tap-highlight-color: transparent;
+
+  @include lw.motion {
+    transition:
+      translate 160ms lw.v(ease-in-out),
+      visibility 0s 160ms,
+      color lw.v(duration-fast) ease-out;
+  }
+
+  .footer[data-shown] & {
+    visibility: visible;
+    translate: 0;
+    pointer-events: auto;
+
+    // Let down once the panel has all but taken the menu's size.
+    @include lw.motion {
+      transition:
+        translate 220ms lw.v(ease-out) 180ms,
+        visibility 0s 180ms,
+        color lw.v(duration-fast) ease-out;
+    }
+  }
+
+  &:hover,
+  &[aria-current='page'] {
+    color: lw.v(color-foreground);
+  }
+
+  &:focus-visible {
+    @include lw.focus-ring;
+    outline-offset: -3px;
   }
 }
 
@@ -514,7 +585,7 @@
 // in the direction of their triggers.
 @include lw.motion {
   .stage[data-state='open'] {
-    .viewport {
+    .panel {
       animation: scale-in 200ms lw.v(ease-out);
     }
 
@@ -524,7 +595,7 @@
   }
 
   .stage[data-state='closed'] {
-    .viewport {
+    .panel {
       animation: scale-out 200ms ease forwards;
     }
 

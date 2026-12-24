@@ -26,6 +26,7 @@ const DEMO_ITEMS = [
       { label: 'LowerSync', description: 'Keeps every device up to date, even offline.', href: '/products/sync' },
       { label: 'LowerCloud', description: 'Deploys apps and databases close to your users.', href: '/products/cloud' },
     ],
+    footer: { label: 'All products', href: '/products' },
   },
   {
     label: 'Support',
@@ -62,7 +63,7 @@ const EXTERNAL = `<span class="external" aria-hidden="true">${strokeIcon(arrowUp
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 const hasMenu = (item) => Boolean(item.featured || item.links?.length);
-const linksOf = (item) => [item.featured, ...(item.links ?? [])].filter(Boolean);
+const linksOf = (item) => [item.featured, ...(item.links ?? []), item.footer].filter(Boolean);
 
 const linkAttributes = (link) =>
   `href="${escapeHtml(link.href ?? '#')}"${link.external ? ' target="_blank" rel="noopener noreferrer"' : ''}`;
@@ -82,6 +83,11 @@ const panelMarkup = (item, index) => {
     : `<ul class="links">${links}</ul>`;
   return `<div class="content ${item.featured ? 'with-feature' : 'columns'}" id="panel-${index}" data-index="${index}" hidden>${body}</div>`;
 };
+
+// A menu's footer: a tab hanging from the panel's foot. It stands beside the
+// menus, not in one, so it is never cut off or slid sideways with them.
+const footerMarkup = (item, index) =>
+  `<div class="footer" data-index="${index}"><a class="footer-link" part="footer" ${linkAttributes(item.footer)}>${escapeHtml(item.footer.label)}${item.footer.external ? EXTERNAL : ''}</a></div>`;
 
 const mobileMarkup = (item, index) => {
   if (!hasMenu(item)) return `<li><a class="m-link" ${linkAttributes(item)}>${escapeHtml(item.label)}</a></li>`;
@@ -106,9 +112,12 @@ const mobileMarkup = (item, index) => {
  * links fold into a menu button, with each menu as a list that opens in
  * place.
  *
- * Items are `{ label, href }` for a link, or `{ label, links, featured? }`
- * for a menu, whose links are `{ label, href, description?, external? }`
- * and whose featured link may also have an `image`. The link for the page
+ * Items are `{ label, href }` for a link, or
+ * `{ label, links, featured?, footer? }` for a menu, whose links are
+ * `{ label, href, description?, external? }` and whose featured link may
+ * also have an `image`. A menu's `footer`, `{ label, href, external? }`,
+ * such as a link to all of its pages, hangs from the middle of the panel's
+ * foot as a tab, and ends its list on a narrow screen. The link for the page
  * you are on is marked current, and its section gets the pill.
  *
  * Signed in, `user` puts the member's `<lw-profile-dropdown>` where the
@@ -136,6 +145,7 @@ const mobileMarkup = (item, index) => {
  * @csspart frame - The bar's outer frame
  * @csspart bar - The row inside it
  * @csspart viewport - The panel the menus open in
+ * @csspart footer - A menu's footer link, the tab at the panel's foot
  */
 export class LwFloatingNavbar extends LwElement {
   static styles = styles;
@@ -173,7 +183,7 @@ export class LwFloatingNavbar extends LwElement {
 <div class="bar" part="bar">
 <div class="start"><a class="brand" href="/"></a><lw-switch-button class="theme" variant="outline" icon-only dark-label="Dark theme"></lw-switch-button></div>
 <nav class="nav"><ul class="list"></ul><span class="pill" aria-hidden="true"></span>
-<div class="stage" hidden><span class="indicator" aria-hidden="true"><span class="arrow"></span></span><div class="bridge"><div class="viewport" part="viewport"></div></div></div>
+<div class="stage" hidden><span class="indicator" aria-hidden="true"><span class="arrow"></span></span><div class="bridge"><div class="panel"><div class="viewport" part="viewport"></div><div class="footers"></div></div></div></div>
 </nav>
 <div class="end"><slot name="actions"><lw-switch-button class="theme" variant="outline" icon-only dark-label="Dark theme"></lw-switch-button><a class="sign-in"></a><lw-button class="cta"><span class="cta-label"></span></lw-button><lw-profile-dropdown class="profile" hidden></lw-profile-dropdown></slot><lw-hamburger-menu class="burger" variant="duo" size="20" aria-controls="mobile"></lw-hamburger-menu></div>
 </div>
@@ -200,9 +210,9 @@ export class LwFloatingNavbar extends LwElement {
     }, options);
     bridge.addEventListener('pointerenter', (event) => event.pointerType !== 'touch' && clearTimeout(this.#closeTimer), options);
     bridge.addEventListener('pointerleave', (event) => event.pointerType !== 'touch' && this.#closeSoon(), options);
-    this.query('.viewport').addEventListener('keydown', (event) => this.#panelKey(event), options);
+    this.query('.panel').addEventListener('keydown', (event) => this.#panelKey(event), options);
     // Following a link in the menu closes it.
-    this.query('.viewport').addEventListener('click', (event) => event.target.closest('a') && this.#setOpen(-1), options);
+    this.query('.panel').addEventListener('click', (event) => event.target.closest('a') && this.#setOpen(-1), options);
     // Focus moving out of the bar's links and menus closes the menu; focus
     // lost to nothing (a click on the panel's padding) does not.
     nav.addEventListener('focusout', (event) => {
@@ -302,6 +312,11 @@ export class LwFloatingNavbar extends LwElement {
     return this.query(`.content[data-index="${index}"]`);
   }
 
+  // The links of a menu, its footer last.
+  #menuLinks(index) {
+    return [...this.shadowRoot.querySelectorAll(`:is(.content, .footer)[data-index="${index}"]`)].flatMap((part) => this.#focusables(part));
+  }
+
   #build() {
     this.#setOpen(-1, { instant: true });
     const items = this.#items;
@@ -313,6 +328,7 @@ export class LwFloatingNavbar extends LwElement {
       )
       .join('');
     this.query('.viewport').innerHTML = items.map((item, index) => (hasMenu(item) ? panelMarkup(item, index) : '')).join('');
+    this.query('.footers').innerHTML = items.map((item, index) => (hasMenu(item) && item.footer ? footerMarkup(item, index) : '')).join('');
     this.query('.m-list').innerHTML = items.map(mobileMarkup).join('');
     this.#watchItems();
   }
@@ -366,7 +382,7 @@ export class LwFloatingNavbar extends LwElement {
   // Marks the links to the page you are on, and the item of its section.
   #paintCurrent() {
     const current = pathOf(this.current || location.pathname) ?? '';
-    for (const link of this.shadowRoot.querySelectorAll('.viewport a, .list a, .mobile a')) {
+    for (const link of this.shadowRoot.querySelectorAll('.panel a, .list a, .mobile a')) {
       const path = pathOf(link.getAttribute('href'));
       if (path !== null && path === current) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
@@ -466,6 +482,7 @@ export class LwFloatingNavbar extends LwElement {
           panel.hidden = true;
           delete panel.dataset.motion;
         }
+        this.#showFooter(-1, true);
       };
       if (instant) hide();
       else this.#afterAnimations(stage, hide);
@@ -485,6 +502,7 @@ export class LwFloatingNavbar extends LwElement {
       stage.hidden = false;
       stage.dataset.state = 'open';
       this.#size(viewport, panel, true);
+      this.#showFooter(index, true);
       this.#placeIndicator(false);
     } else {
       const forward = index > previous;
@@ -503,6 +521,7 @@ export class LwFloatingNavbar extends LwElement {
       });
       stage.dataset.state = 'open';
       this.#size(viewport, panel, false);
+      this.#showFooter(index, false);
       this.#placeIndicator(true);
     }
     this.#paintPill();
@@ -519,6 +538,19 @@ export class LwFloatingNavbar extends LwElement {
     apply();
     viewport.getBoundingClientRect();
     viewport.style.transition = '';
+  }
+
+  // Lets down the footer of menu `index` and draws up the others; at once
+  // when the panel itself opens or has closed, bringing it along.
+  #showFooter(index, instant) {
+    for (const footer of this.query('.footers').children) {
+      const link = footer.firstElementChild;
+      if (instant) link.style.transition = 'none';
+      footer.toggleAttribute('data-shown', Number(footer.dataset.index) === index);
+      if (!instant) continue;
+      link.getBoundingClientRect();
+      link.style.transition = '';
+    }
   }
 
   // Points the arrow at the open trigger, sliding there from the last one.
@@ -572,15 +604,15 @@ export class LwFloatingNavbar extends LwElement {
     if (event.key === 'ArrowDown' || (event.key === 'Tab' && !event.shiftKey && this.#open === index)) {
       event.preventDefault();
       if (this.#open !== index) this.#setOpen(index);
-      this.#focusables(this.#panel(index))[0]?.focus();
+      this.#menuLinks(index)[0]?.focus();
     }
   }
 
   #panelKey(event) {
-    const panel = event.target.closest('.content');
-    if (!panel) return;
-    const index = Number(panel.dataset.index);
-    const links = this.#focusables(panel);
+    const part = event.target.closest('.content, .footer');
+    if (!part) return;
+    const index = Number(part.dataset.index);
+    const links = this.#menuLinks(index);
     const at = links.indexOf(event.target.closest(FOCUSABLE));
     const trigger = this.#trigger(index);
     if (event.key === 'Escape') {

@@ -39,7 +39,8 @@ export default {
 
 // The theme switch beside the brand, and Sign in beside the main action.
 // Hover Products or Support, then move between them: the panel resizes
-// while the menus slide past each other. Scroll to see the frame lift.
+// while the menus slide past each other, and the tab at the foot of Products
+// draws up behind it. Scroll to see the frame lift.
 export const Default = {};
 
 // One action and no sign-in, the theme switch beside it.
